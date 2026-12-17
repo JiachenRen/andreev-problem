@@ -1,0 +1,712 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathpazo}
+\usepackage[scaled=.92]{helvet}
+\usepackage{microtype,booktabs,xcolor}
+\setlength{\textwidth}{6.35in}
+\setlength{\textheight}{8.58in}
+\setlength{\footskip}{21pt}
+\setlength{\oddsidemargin}{.075in}
+\setlength{\topmargin}{-\headheight}
+\addtolength{\topmargin}{-\headsep}
+\addtolength{\topmargin}{.05in}
+\definecolor{ink}{RGB}{25,49,77}
+\definecolor{sea}{RGB}{0,93,90}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=sea,urlcolor=sea,
+ pdfauthor={Jiachen Ren},pdftitle={NP-completeness of Andreev's problem},
+ pdfsubject={A parsimonious reduction to full-field polynomial graph containment}]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\F}{\mathbb F}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\sharpP}{\mathord{\#}\mathsf{P}}
+\newcommand{\AP}{\mathsf{AP}}
+\newcommand{\fit}{\mathcal P}
+\newcommand{\sat}{\operatorname{Sat}}
+\newcommand{\barz}{\overline z}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\head}[1]{\par\medskip\noindent{\sffamily\bfseries\color{ink}#1}\enspace}
+\newcommand{\sect}[1]{\section{\texorpdfstring{\sffamily\bfseries\color{ink}#1}{#1}}}
+\newcommand{\doi}[1]{\mbox{\href{https://doi.org/#1}{\small\texttt{doi:#1}}}}
+\newcommand{\xleftrightarrow}[1]{\mathrel{\overset{#1}{\longleftrightarrow}}}
+\setlength{\emergencystretch}{1.25em}
+\linespread{1.085}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\begin{document}
+\setlength{\abovedisplayskip}{8pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{8pt plus 1pt minus 1pt}
+\thispagestyle{empty}
+\noindent{\sffamily\bfseries\fontsize{21}{24}\selectfont\color{ink}
+NP-completeness of Andreev's problem\par}
+\vspace{6pt}
+\noindent{\color{sea}\rule{.125\textwidth}{1.6pt}}\par
+\smallskip\noindent{\sffamily\bfseries Jiachen Ren}\par
+\smallskip\noindent{\small Southwest Petroleum University, China\quad
+\href{https://orcid.org/0009-0003-6606-5413}{ORCID 0009-0003-6606-5413}}\par
+\smallskip\noindent{\small\sffamily\color{sea}17 December 2026}\par
+
+\begin{abstract}
+Given an explicit subset of the square of a finite field, does it contain
+the entire graph of a polynomial of degree at most $d$?
+We prove that this problem is $\NP$-complete. For $d$ below the field
+size, counting the polynomials is $\sharpP$-complete under parsimonious
+reductions.
+Over a field of order $Q=p^8$ with $p$ prime, hardness holds at
+$d=p-1$ and, separately, at $d=\lfloor\rho Q\rfloor$ for every fixed
+rational $0<\rho<1$. At the smaller degree at most $5p$ addresses
+restrict the polynomial. The construction starts with a known zero graph.
+Deleting one point leaves exactly one polynomial per satisfying assignment
+of a given three-CNF. Four reflections force consistency along the rows
+and columns of a grid. Interpolation on additional fixed points makes the
+extension unique. A Lean formalization verifies the finite reduction and
+its counting identities.
+\end{abstract}
+
+\sect{The question}
+A table contains a check mark at $(x,y)$ if the value $y$ is permitted at
+address $x$. Each test reads a single entry. The difficulty is that the
+choices at \emph{all} addresses must come from one polynomial. With a
+degree bound $d$, every choice at $d+1$ distinct addresses extends uniquely.
+Can the remaining tests enforce an arbitrary Boolean computation?
+
+This is Andreev's problem. It arose in the study of monotone circuits
+\cite{ab,andreev}. Potukuchi \cite[\S1]{pot} identified the
+$\NP$-hardness of this full-field decision problem as open and cited
+a 1986 column by Johnson \cite{johnson} as its likely origin.
+
+There is a simple reason to ask for more than a decision reduction.
+Suppose the table comes with an explicit solution, and one allowed entry
+of that solution is erased. Deciding whether any solution survives may
+require finding a completely different pattern of values. We show that
+this one change can leave precisely the witnesses of a Boolean formula.
+
+The key is to implement an equality test between \emph{different}
+addresses without ever asking the table to compare them. On a quadratic
+subfield, restricting the values of a polynomial on a line forces a
+reflection identity everywhere. Two alternating reflections carry a bit
+along a row. A second pair carries the position of a true literal down
+a column. A single entry at their intersection can then test both choices.
+
+The degree bound serves two purposes. It must be small enough for
+the reflection identity to follow from a line of tests, yet large enough
+to accommodate arbitrary consistent data on the grid. A second
+interpolation argument meets both requirements and eliminates the
+extra choices that would otherwise spoil the count.
+
+\newpage
+\sect{Statements and scope}\label{sec:main}
+Let $E$ be a finite field of order $Q$. A table $T\subseteq E^2$ gives
+lists $T_z=\{y:(z,y)\in T\}$. For $0\le d<Q$ write
+\[
+  \fit_d(T)=\{P\in E[X]:\deg P\le d,\ P(z)\in T_z
+                   \text{ for all }z\in E\}.
+\]
+We include the zero polynomial. The decision function $\AP_{E,d}(T)$
+tests nonemptiness. Its counting version returns $|\fit_d(T)|$.
+The input contains all $Q^2$ incidence bits, the field description and the
+degree bound. Section~\ref{sec:proj} gives the encoding. Alon and Boppana's
+$\mathrm{POLY}(Q,s)$ \cite[\S4]{ab} uses $s=d+1$. In coding terms the
+rate of the full evaluation code is $(d+1)/Q$. For decision a larger
+bound $d\ge Q$ can be replaced by $Q-1$ by interpolation. For counting
+we always use $d<Q$.
+
+\begin{theorem}[One deleted point]\label{thm:main}
+Let $F$ be an ordered three-CNF with $r\ge1$ declared variables and
+$s\ge1$ clauses. Put $H=8rs+8$. For every prime $p>H$, take $E=\F_{p^8}$.
+For every integer
+\begin{equation}\label{eq:range}
+             p-1\le d\le p^8-5p
+\end{equation}
+one can construct a table $T$ and an address $x_*$ such that $0\in T_z$
+for all $z$ and, writing $T^-=T\setminus\{(x_*,0)\}$,
+\[
+  \fit_d(T)=\{0\}\,\dot\cup\,\fit_d(T^-),\qquad
+  \fit_d(T^-)\ \longleftrightarrow\ \sat(F)
+                  \quad\text{bijectively}.
+\]
+All lists of $T^-$ are nonempty. At $d=p-1$, at most $5p$ addresses
+have a proper list in either table. The $rs$ grid addresses have at most
+seven choices each. Every list off the grid is an $\F_p$-linear subspace of $E$.
+The construction takes deterministic time polynomial in $p$.
+\end{theorem}
+
+\begin{corollary}\label{cor:hard}
+Andreev's problem is $\NP$-complete and counting is $\sharpP$-complete
+under parsimonious reductions. Both conclusions hold over prime eighth
+powers at $d=p-1$, and separately for each fixed rational $0<\rho<1$
+at $d=\lfloor\rho Q\rfloor$. They hold even with a designated missing
+point whose restoration gives a known zero graph.
+\end{corollary}
+
+At the smaller degree, the reduction uses few restricted addresses but
+allows large lists. In particular, a full list has $Q$ entries. The
+larger degrees use additional singleton lists. The theorem chooses the
+field as part of the reduction and makes no hardness assertion restricted
+to prime fields. Section~\ref{sec:projection} gives a related uniform projection
+in which every input bit occurs in just one table entry.
+
+\head{Comparison with decoding.}
+This is zero-error list recovery for a full-length Reed--Solomon evaluation
+code, with a Boolean output \cite{pot}. In maximum-likelihood and
+bounded-distance decoding one receives a single word and asks for
+agreement on sufficiently many positions
+\cite{ggg,gv,wz}. Those hardness results do not give the conjunction of
+list tests here. For instance, Wan and Zhang \cite[Theorem~1.1]{wz}
+choose evaluation points inside a larger field. Our addresses exhaust
+the field and the lists themselves carry the constraints. A single row of
+such a table can express many alternative values even when the
+allowed number of disagreements is zero.
+
+\newpage
+\sect{One local test per variable and clause}\label{sec:boolean}
+We first encode $F$ as binary relations on a rectangular grid. Its rows
+are variables $i=0,\ldots,r-1$ and its columns are clauses
+$j=0,\ldots,s-1$. A slot $a\in\{0,1,2\}$ of clause $j$ contains
+$(i_{ja},e_{ja})$, meaning that the literal is true when variable
+$i_{ja}$ has value $e_{ja}\in\{0,1\}$. Variables may occur several times
+in a clause, with either sign. An assignment includes every declared
+variable, even if it is unused.
+
+A row carries a bit $b_i$. A column carries a slot $a_j$. Asking that
+$a_j$ name \emph{some} true literal can multiply the number of solutions.
+Instead let it name the first true literal in the given order. The
+following local test at $(i,j)$ uses only the proposed bit $b$ and slot $a$.
+\begin{equation}\label{eq:test}
+ \begin{aligned}
+   i_{ja}=i&\ \Longrightarrow\ b=e_{ja},\\
+   i_{jh}=i&\ \Longrightarrow\ b\ne e_{jh}\qquad (0\le h<a).
+ \end{aligned}
+\end{equation}
+Encode $b$ by $1+b$ and $a$ by $1+a$, as elements of $\F_p$. Write
+$C_{ij}$ for the set of all encoded pairs passing~\eqref{eq:test}.
+Each set has at most six pairs and contains a pair with slot zero.
+All its coordinates are nonzero because $p>3$.
+
+\begin{lemma}\label{lem:sat}
+The pairs of vectors $(u,v)\in\F_p^r\times\F_p^s$ satisfying
+$(u_i,v_j)\in C_{ij}$ everywhere are in bijection with $\sat(F)$.
+Replacing $C_{ij}$ everywhere by $C^+_{ij}=C_{ij}\cup\{(0,0)\}$
+adds exactly one pair of vectors, the two zero vectors.
+\end{lemma}
+\begin{proof}
+Every row and column has a cell, so its label decodes uniquely.
+In column $j$, applying the first line of~\eqref{eq:test} in the selected
+variable's row makes the selected literal true. Applying the second
+line in the row of each earlier literal makes it false. Conversely the
+first true slot passes every test, uniquely. For $C^+_{ij}$ any zero
+label forces all labels in the opposite direction to vanish, and then
+all labels vanish. This also proves that a zero pair at a single cell
+singles out the added solution.
+\end{proof}
+
+\head{Example.}
+For $(x\lor y\lor x)\land(\neg x\lor\neg y\lor\neg y)$ the models are
+$(0,1)$ and $(1,0)$. Their encoded row vectors are $(1,2)$ and $(2,1)$,
+and their encoded column vectors are respectively $(2,1)$ and $(1,2)$.
+For the second model, slot two of the first clause also names a true
+literal. The second line of~\eqref{eq:test} rejects it in the row of $x$.
+The grid entries below show the encoded pair at each cell before packing.
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Model $(0,1)$} & \multicolumn{2}{c}{Model $(1,0)$}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Variable & Clause 0 & Clause 1 & Clause 0 & Clause 1\\
+\midrule
+$x$ & $(1,2)$ & $(1,1)$ & $(2,1)$ & $(2,2)$\\
+$y$ & $(2,2)$ & $(2,1)$ & $(1,1)$ & $(1,2)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+After adding the zero pair there are three consistent grids. The next
+step is to represent each grid by exactly one polynomial.
+
+\newpage
+\sect{How a line enforces a reflection}\label{sec:mirror}
+Put $K=\F_{p^2}$ and $\barz=z^p$. The fixed field is $\F_p$. We use
+involutions of the form
+\[
+                   R(z)=a\barz+b,\qquad a,b\in K,
+\]
+with a set $A$ of $p$ distinct fixed points. We call $A$ the axis.
+For $f\in K[X]$ let $\overline f$ denote the polynomial obtained by
+conjugating its coefficients.
+
+\begin{lemma}[Reflection]\label{lem:reflection}
+If $\deg f<p$ and $f(Rz)=\overline{f(z)}$ at $p$ distinct points $z$,
+this identity holds for all $z\in K$. In particular it suffices to
+require $f(z)\in\F_p$ at every $z\in A$.
+\end{lemma}
+\begin{proof}
+The two polynomials $f(aX+b)$ and $\overline f(X)$ have degree below
+$p$ and agree at the $p$ distinct points $\barz$ in the hypothesis.
+They coincide. Substituting $X=\barz$ proves the assertion. On the axis,
+$Rz=z$, so a fixed-field value gives the required identity.
+\end{proof}
+
+A second use of the same argument controls the number of extensions.
+Let $S$ be a set of prescribed addresses with $2|S|\le p$. Define
+\[
+ D=S\cup R(S),\qquad Z\subseteq A\setminus D,\qquad |Z|=p-|D|.
+\]
+Such a $Z$ exists since $|A|=p$. Fix it before choosing the data.
+Impose two kinds of unary restrictions on $f$,
+\begin{equation}\label{eq:axis}
+        f(z)\in\F_p\quad(z\in A),\qquad f(z)=0\quad(z\in Z).
+\end{equation}
+
+\begin{lemma}[Unique extension]\label{lem:ext}
+Suppose the data $w:S\to K$ extend to $D$ with $w(Rz)=\overline{w(z)}$
+for every $z\in D$. There is exactly one polynomial of degree below $p$
+that agrees with $w$ on $S$ and satisfies~\eqref{eq:axis}.
+\end{lemma}
+\begin{proof}
+The values on $S$ force every value on $D$ by Lemma~\ref{lem:reflection}.
+Appending the zeros on $Z$ gives $p$ distinct interpolation nodes and
+hence at most one polynomial. Interpolate these values. The set $D$ is
+closed under $R$ because $R$ is an involution. The interpolant obeys the
+reflection identity there by compatibility, and on $Z$ because each
+node is fixed and its value is zero. By Lemma~\ref{lem:reflection} it
+obeys the identity everywhere. In particular its values on the \emph{rest}
+of the axis also lie in $\F_p$.
+\end{proof}
+
+The table need not impose the reflected data at $R(S)\setminus S$.
+If a reflected point already lies in $S$, it contributes just one node
+to $D$. Counting it twice would leave too few interpolation conditions.
+
+\head{Why the degree matters.}
+For $R(z)=-\barz$, the polynomial $f(X)=X^p+X$ vanishes everywhere
+on the fixed line. But $f(R(1))=-2$ whereas $\overline{f(1)}=2$.
+Thus degree $p$ already defeats the inference from the axis. Raising the
+degree in Section~\ref{sec:cost} requires a separate construction.
+
+\newpage
+\sect{A grid with four reflections}\label{sec:grid}
+Choose $t\in K^\times$ with $\overline t=-t$, for example
+$t=\overline w-w$ for $w\in K\setminus\F_p$. Since $p$ is odd, $1,t$
+are a basis over $\F_p$. In coordinates $z=x+ty$, take
+\begin{equation}\label{eq:steps}
+ \alpha_k=(-1)^k(2k+3),\qquad g_{ij}=\alpha_j+t\alpha_i,\qquad
+ S=\{g_{ij}:0\le i<r,\ 0\le j<s\}.
+\end{equation}
+The integers $\alpha_k$ for $0\le k<\max(r,s)$ are distinct modulo $p$.
+Indeed their absolute values are distinct and any difference has absolute
+value at most $4\max(r,s)+2<p$. Thus $|S|=rs$ and $2|S|<p$.
+
+For $\eps=\pm1$ use the following maps. Each has $p$ fixed points
+and applying it twice returns the original point.
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Map & Formula over $K$ & Image of $(x,y)$ & Axis \\
+\midrule
+$H_\eps$ & $2\eps-\barz$ & $(2\eps-x,y)$ & $x=\eps$ \\
+$V_\eps$ & $\barz+2\eps t$ & $(x,2\eps-y)$ & $y=\eps$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Consecutive labels sum alternately to $-2$ and $2$. The order of the
+indices, rather than the order of the residues, makes consecutive cells
+mirror images. For example, along a row the first five coordinates are
+\[
+  3 \ \xleftrightarrow{\ H_{-1}\ }\ -5
+    \ \xleftrightarrow{\ H_{+1}\ }\ 7
+    \ \xleftrightarrow{\ H_{-1}\ }\ -9
+    \ \xleftrightarrow{\ H_{+1}\ }\ 11 .
+\]
+The vertical maps act in the same way on the second coordinate.
+A single involution could only join pairs of points. Alternation
+enables a chain of arbitrary length within the chosen grid.
+
+\begin{lemma}\label{lem:rows}
+Take one polynomial of degree below $p$ per map, each subject to its own
+restrictions~\eqref{eq:axis} for the common $S$. At each grid point
+require the two horizontal values to agree in $\F_p$ and the two vertical
+values to agree in $\F_p$. The resulting quadruples are in bijection with
+all $(u,v)\in\F_p^r\times\F_p^s$. In the order $H_{-1},H_{+1},V_{-1},V_{+1}$,
+their values at $g_{ij}$ are $(u_i,u_i,v_j,v_j)$.
+\end{lemma}
+\begin{proof}
+Each horizontal edge uses one horizontal polynomial. Its values at the
+endpoints are conjugate by Lemma~\ref{lem:reflection}, hence equal since
+both are fixed. Agreement of the two polynomials at each vertex propagates
+this equality across the row. The vertical edges give the column labels.
+
+Conversely, for either horizontal map assign $u_i$ on the entire line
+$y=\alpha_i$. These lines are distinct and invariant under that map, so
+the assignment is consistent on $S$ and its reflected copy. Use the lines
+$x=\alpha_j$ and values $v_j$ for either vertical map. Applying
+Lemma~\ref{lem:ext} four times gives the required unique quadruple.
+\end{proof}
+
+\newpage
+\sect{Compiling the table}\label{sec:table}
+The grid uses four values per address. To make these checkable by a single
+incidence bit, identify $K$ with the subfield of $E=\F_{p^8}$ of size
+$p^2$ and fix a $K$-linear isomorphism $L:E\to K^4$. If
+$P=\sum_{k=0}^{p-1}c_kX^k$, use $L(c_k)$ as the vector of coefficients
+of four polynomials $f_1,\ldots,f_4$. This correspondence is bijective.
+At every $z\in K$ we have
+\begin{equation}\label{eq:pack}
+ L(P(z))=\sum_{k=0}^{p-1}z^kL(c_k)=(f_1(z),\ldots,f_4(z)).
+\end{equation}
+Only the scalars $z^k\in K$ are used here. We need no commutation
+property for $z$ outside $K$.
+
+\head{List construction.}
+Form the axes $A_h$ and extra sets $Z_h$ from Sections~\ref{sec:mirror}
+and~\ref{sec:grid}, indexed by the four maps in Lemma~\ref{lem:rows}.
+For every pair $(z,y)\in E^2$, include it in $T$ precisely when it passes
+all applicable tests in the following table, where $\lambda=L(y)$.
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Address & Condition on this entry \\
+\midrule
+$z\in A_h$ & $\lambda_h\in\F_p$ \\
+$z\in Z_h$ & $\lambda_h=0$ \\
+$z=g_{ij}$ & $\lambda=(u,u,v,v)$ for some $(u,v)\in C^+_{ij}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+An address with no applicable test permits every value. At an intersection
+of axes the tests constrain their respective coordinates. An extra zero
+for one coordinate never imposes a zero on a different coordinate.
+In particular $Z_h\cap S=\varnothing$ for each $h$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main} at $d=p-1$]
+By~\eqref{eq:pack} and Lemma~\ref{lem:rows}, the grid tests leave exactly
+the consistent pairs for $C^+_{ij}$. By Lemma~\ref{lem:sat} these are
+the models of $F$ and one additional pair. The all-zero polynomial
+passes every test, so by uniqueness it represents that additional pair.
+Every other solution has a nonzero value at \emph{every} grid point.
+Take $x_*=g_{00}$ and delete $(x_*,0)$. The resulting correspondence
+with models is bijective.
+
+The union of $S$ and the four axes has at most $rs+4p\le5p$ elements.
+Off the grid the tests are homogeneous $\F_p$-linear conditions.
+At a grid point there are at most $2\cdot3+1$ choices. The encoded
+pairs satisfy all axis conditions and at least one ordinary pair is
+available by~\eqref{eq:test}, even if $F$ is unsatisfiable. The deletion
+therefore leaves every list nonempty.
+\end{proof}
+
+\head{Reading a witness.}
+Given a surviving polynomial, read the first coordinate of $L(P(g_{i0}))$
+and subtract one to recover variable $i$. To encode a model, select the
+first true slot in each clause, interpolate the four components and
+apply $L^{-1}$ to their coefficients. Neither operation requires a
+search over satisfying assignments.
+
+\newpage
+\sect{Degree and construction cost}\label{sec:cost}
+It is useful to make the degree bound part of the construction. Simply
+allowing a higher degree could introduce spurious solutions. Instead we
+consume one unrestricted address for each new coefficient.
+
+\begin{lemma}\label{lem:lift}
+Suppose $d+1<Q$, $T_a=E$ and $a\ne x_*$. Form a table $U$ by the rule
+\[
+           U_a=\{0\},\qquad U_z=(z-a)T_z\quad(z\ne a).
+\]
+Multiplication by $X-a$ gives a bijection from $\fit_d(T)$ to
+$\fit_{d+1}(U)$. It preserves the zero solution and commutes with
+deletion of $(x_*,0)$.
+\end{lemma}
+\begin{proof}
+Every solution for $U$ vanishes at $a$, so it factors uniquely as
+$(X-a)P$ with $\deg P\le d$, including the zero case. Cancellation at
+$z\ne a$ gives $P(z)\in T_z$, and $T_a$ was unrestricted. The same
+calculation shows that every such product fits. The multiplier at $x_*$
+is nonzero, so the erased value is still zero.
+\end{proof}
+
+\begin{proof}[Completion of Theorem~\ref{thm:main}]
+At least $Q-5p$ addresses lie outside the grid and the axes. Choose
+$d+1-p$ of them, possible by~\eqref{eq:range}. Applying
+Lemma~\ref{lem:lift} successively is valid because a full list scaled
+by a nonzero element remains full. Nonempty lists remain nonempty.
+
+Use a monic irreducible polynomial of degree eight over $\F_p$ and
+represent elements by coefficient tuples in its power basis. One can
+find such a polynomial by trying at most $p^8$ candidates and dividing
+by every monic polynomial of degrees one through four. Finite fields
+of every prime-power order exist. In $E$, enumerate the roots of
+$X^{p^2}-X$ to obtain $K$. Find $t$ as in Section~\ref{sec:grid}.
+A basis of $E$ over $K$ can be found greedily by span membership,
+even by listing all combinations. Tabulating these combinations gives
+the inverse coordinates $L$. All choices, including axis zeros and
+additional roots, can use lexicographic order in this representation.
+
+The grid, axes and zero sets can now be listed directly. At a new root
+permit only zero. Elsewhere divide a candidate value by the
+product of all the new linear factors evaluated at the address, and
+apply the tests in Section~\ref{sec:table}. There are $Q^2=p^{16}$
+candidate incidences. Even recomputing the product for every incidence costs
+$O(Q^3)$ field operations. Arithmetic in fixed extension degree costs
+polynomially many bit operations in $\log p$. All searches and the
+complete output thus take time polynomial in $p$.
+\end{proof}
+
+This cost uses the \emph{numerical} parameter $p$. The reduction below
+bounds it by a polynomial in the length of the Boolean instance. For scale, two variables and two
+clauses already give $H=40$. The first admissible prime, $41$, gives
+$41^{16}$ table bits. The construction is intended as a complexity
+reduction.
+
+\newpage
+\sect{Complexity consequences}\label{sec:proj}
+For the general language encode $E$ by the characteristic, a positive
+extension degree and a monic irreducible polynomial of that degree,
+followed by $d$ and the explicit table in a fixed order. Use unambiguous
+integer fields and coefficient strings. Reject malformed encodings.
+For validation, first compute the expected table size with arithmetic
+capped at one more than the input length. Once the size fits, even trial
+division for primality and exhaustive checks of monic factors up to half
+the extension degree take polynomial time in the input length.
+
+\begin{proof}[Proof of Corollary~\ref{cor:hard}]
+A certificate consists of $d+1$ field elements. Evaluate the polynomial
+at every address and read the corresponding incidence. Enforce canonical
+fixed-width encodings, rejecting out-of-range digits. This proves
+membership in $\NP$ and, with exactly one accepting certificate per
+polynomial, in $\sharpP$ for counting. Distinct coefficient vectors also
+give distinct functions since $d<Q$.
+
+For hardness use the usual circuit formulation of polynomial-time
+verification \cite{cook,valiant}. For counting, a $\sharpP$ computation
+can use a polynomial-length string of choices with unused positions
+forced to zero. Unroll its deterministic check to a circuit, introduce a
+variable for each gate, enforce the equivalence to its inputs by clauses
+of width at most three, and require the output to be true. Over fan-in
+two AND, OR and NOT gates this gives exactly one extension per accepting
+string. Repeating literals pads clauses to length three. A fresh forced
+variable supplies a clause if necessary. The variables are explicitly
+listed, including any unused input bits. Hence $r$ and $s$ are bounded
+by the circuit description size up to a constant factor.
+
+By Bertrand's postulate there is a prime $H<p\le2H$. Find one by trial
+division and use Theorem~\ref{thm:main} at $d=p-1$. For fixed
+$\rho=a/b$ with positive integers $a<b$, instead choose
+$H+b<p\le2(H+b)$. Since $p> b$ and $p>3$, we have
+\[
+       5pb\le p^8=Q,\qquad
+       p-1\le \lfloor aQ/b\rfloor\le Q-5p.
+\]
+Indeed both $aQ/b$ and $(b-a)Q/b$ are at least $Q/b\ge5p$.
+The output table has at most \mbox{$(2(H+b))^{16}$} bits in this case.
+In either construction the number of polynomials fitting $T^-$ is
+exactly the original witness count. All steps, including the printing of
+the table, are deterministic and polynomial in the original input length.
+\end{proof}
+
+The missing point version can take $(T,x_*)$ with the zero graph present
+as its input and count the polynomials avoiding the point. Testing the
+given graph and performing the deletion take polynomial time. The
+uniqueness of the polynomial through that point is an additional property
+of the hard instances. The verifier need not check this property.
+
+The consequence for the unrestricted problem is an equivalence. A
+polynomial-time decision algorithm for these explicit tables exists if
+and only if $\mathsf P=\NP$. The reduction provides no lower bound
+against algorithms that inspect or reorganize the entire table.
+
+\newpage
+\sect{One incidence per input bit}\label{sec:projection}
+Andreev's function is monotone in the incidence bits. The reduction can
+respect that structure even when the verifier uses negations freely.
+
+\begin{theorem}[Monotone projection]\label{thm:projection}
+Let $f=(f_\ell)$ be a Boolean family in $\NP$, monotone in its $\ell$
+input bits. For each length there is a table for $\AP_{E,d}$ whose
+entries are constants and one occurrence of each input bit, with value
+$f_\ell(x)$ on input $x$. The field, degree and entry descriptions are
+constructible in time polynomial in $\ell$. Either degree choice of
+Corollary~\ref{cor:hard} is possible.
+\end{theorem}
+\begin{proof}
+Fix the length. Since $f_\ell$ is monotone,
+\begin{equation}\label{eq:mono}
+          f_\ell(x)=1\quad\Longleftrightarrow\quad
+          \exists\,y\,\exists\,w\ \bigl[y\le x\ \land\ V_\ell(y,w)=1\bigr] ,
+\end{equation}
+where $V$ verifies the language and the inequality is coordinatewise.
+For the forward direction take $y=x$. For the reverse direction use
+$f_\ell(y)=1$. Construct the three-CNF for $V_\ell$ with all $y_i$
+present as distinct variables. Place a new clause $(c\lor c\lor c)$
+first, with $c$ fresh. The formula depends on the length alone.
+
+Use the ordinary relations $C_{ij}$ of Section~\ref{sec:boolean}
+directly, without adding the zero pair. This gives the same polynomial
+solutions as the deleted table by Lemma~\ref{lem:sat}. At every solution,
+the first clause selects slot zero. At the cell $(i,0)$ for the row of
+$y_i$, the value
+\[
+                     \eta=L^{-1}(2,2,1,1)
+\]
+therefore occurs exactly when $y_i=1$. This value is locally allowed
+even if the entire formula is inconsistent. The chosen literal concerns
+only $c$, and there are no earlier literals. Replace the incidence at
+$(g_{i0},\eta)$ by $x_i$. These are distinct entries. The only effect
+on a solution is to require $y_i\le x_i$ for each $i$, proving
+\eqref{eq:mono} for the projected table.
+
+For the larger degree use the roots of Section~\ref{sec:cost}, chosen
+outside the axes and grid independently of $x$. At each grid address the
+multiplication is a permutation of values, so it merely moves the marked
+entry. All remaining entries are constants.
+\end{proof}
+
+This consequence concerns projections of \emph{decision} functions.
+Several $y$ or several private witnesses may work in~\eqref{eq:mono}.
+The parsimonious statement in Theorem~\ref{thm:main} counts assignments
+of its input formula. It gives no uniqueness assertion about witnesses
+of an arbitrary monotone language.
+
+\head{Circuit interpretation.}
+Fixing entries of the table to constants and relabeling the remaining
+entries by distinct input bits gives a restriction of the Boolean
+function. In particular, substituting these entries in a monotone circuit
+for $\AP_{E,d}$ yields a monotone circuit for $f_\ell$ with no increase in
+gate count. The size of the projected table is polynomial in $\ell$,
+with an exponent that can depend on the verifier.
+
+\newpage
+\sect{Verification and limits}\label{sec:verification}
+\head{Formal statements.}
+The accompanying Lean 4.12.0 development uses Mathlib \cite{mathlib}.
+It represents degree at most $d$ by a vector of $d+1$ coefficients in
+increasing order, including leading zeros. A table is a predicate on
+pairs of field elements. The following declarations are in the namespace
+\texttt{Andreev}.
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Declaration & Content \\
+\midrule
+\texttt{prescribed} & Existence for each prime and degree in Theorem~\ref{thm:main} \\
+\texttt{main\_reduction} & Prime in $(H,2H]$ and reduction at $d=p-1$ \\
+\texttt{fixed\_rate} & Rounded degree, prime bound and table area \\
+\texttt{counts} & Exact solution counts before and after deletion \\
+\texttt{nonempty\_lists} & Existence of a permitted value at every address \\
+\texttt{anchor\_entry}, \texttt{mask\_iff} & Entry and assignment tests in Theorem~\ref{thm:projection} \\
+\bottomrule
+\end{tabular}
+\end{center}
+In particular the development constructs the requisite field embeddings
+and the grid and proves both directions of the correspondence. It uses
+classical choice, for example to choose interpolation nodes. The
+deterministic implementation and its bit cost, the translation from a
+general verifier, and the complexity-class conclusions are written
+arguments. The finite masking lemma assumes that the first literal in
+the first clause holds in all models. The added clause in
+Section~\ref{sec:projection} guarantees this.
+
+\head{Finite checks.}
+A separate calculation over $\F_p$ solves the linear equations on the
+four component polynomials before applying the clause tests. For two
+variables and two clauses at $p=41$ the solution space has dimension
+four. Omitting the extra zero tests increases it to 144. The calculation
+also compares both counts with direct truth tables for all 4,232 ordered
+formulas with one or two variables and one or two clauses. It uses
+coordinates at the restricted addresses in place of the full table.
+
+\head{Further questions.}
+The role of the extension field is twofold. Conjugation creates the
+reflections and a larger field holds four coordinates. A prime field
+provides neither step in this form. Sparse list recovery over prime
+fields, as in Jeronimo \cite[Theorem~4.4]{jer}, uses different hypotheses.
+A separate question is how small every list can be. Even restricting
+all outputs to a subfield can leave many polynomials
+\cite[Theorem~1]{gr}. A large count alone does not establish hardness
+of detecting one solution. A bounded-list reduction would need to
+retain the consistency tests while limiting the choices away from the grid.
+
+\head{Acknowledgment.}
+The author supplied the main mathematical ideas. AI assisted with proofs, literature review, writing and computational checks.
+
+\newpage
+\renewcommand{\refname}{\texorpdfstring{\sffamily\color{ink}References}{References}}
+\begin{thebibliography}{99}
+\raggedright
+\setlength{\itemsep}{7pt}
+\bibitem{ab}
+N.~Alon and R.~B.~Boppana.
+The monotone circuit complexity of Boolean functions.
+\emph{Combinatorica} 7(1), 1--22, 1987.
+\doi{10.1007/BF02579196}.
+
+\bibitem{andreev}
+A.~E.~Andreev.
+On a method for obtaining lower bounds for the complexity of individual
+monotone functions.
+\emph{Soviet Mathematics Doklady} 31(3), 530--534, 1985.
+Translated from \href{https://www.mathnet.ru/eng/dan9107}{\emph{Doklady Akademii Nauk SSSR} 282(5), 1033--1037}.
+
+\bibitem{cook}
+S.~A.~Cook.
+The complexity of theorem-proving procedures.
+In \emph{STOC}, 151--158, 1971.
+\doi{10.1145/800157.805047}.
+
+\bibitem{ggg}
+V.~Gandikota, B.~Ghazi and E.~Grigorescu.
+NP-hardness of Reed--Solomon decoding, and the Prouhet--Tarry--Escott
+problem. \emph{SIAM Journal on Computing} 47(4), 1547--1584, 2018.
+\doi{10.1137/16M110349X}.
+
+\bibitem{gr}
+V.~Guruswami and A.~Rudra.
+Limits to list decoding Reed--Solomon codes.
+In \emph{STOC}, 602--609, 2005.
+\doi{10.1145/1060590.1060679}.
+
+\bibitem{gv}
+V.~Guruswami and A.~Vardy.
+Maximum-likelihood decoding of Reed--Solomon codes is NP-hard.
+\emph{IEEE Transactions on Information Theory} 51(7), 2249--2256, 2005.
+\doi{10.1109/TIT.2005.850102}.
+
+\bibitem{jer}
+F.~G.~Jeronimo.
+Algorithmic list decoding at capacity and optimal proximity gaps for
+Reed--Solomon codes.
+\href{https://arxiv.org/abs/2609.05870v1}{arXiv:2609.05870v1}, 2026.
+
+\bibitem{johnson}
+D.~S.~Johnson.
+The NP-completeness column: An ongoing guide.
+\emph{Journal of Algorithms} 7(2), 289--305, 1986.
+\doi{10.1016/0196-6774(86)90011-8}.
+
+\bibitem{mathlib}
+The mathlib Community.
+The Lean mathematical library.
+In \emph{Certified Programs and Proofs}, 2020.
+\doi{10.1145/3372885.3373824}.
+
+\bibitem{pot}
+A.~Potukuchi.
+On the $\mathrm{AC}^0[\oplus]$ complexity of Andreev's problem.
+In \emph{FSTTCS}, LIPIcs 150, 25:1--25:14, 2019.
+\doi{10.4230/LIPIcs.FSTTCS.2019.25}.
+
+\bibitem{valiant}
+L.~G.~Valiant.
+The complexity of enumeration and reliability problems.
+\emph{SIAM Journal on Computing} 8(3), 410--421, 1979.
+\doi{10.1137/0208032}.
+
+\bibitem{wz}
+D.~Wan and J.~Zhang.
+NP-hardness of bounded distance decoding for Reed--Solomon codes.
+\href{https://arxiv.org/abs/2609.29120v1}{arXiv:2609.29120v1}, 2026.
+\end{thebibliography}
+\end{document}

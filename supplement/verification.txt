@@ -1,0 +1,126 @@
+Lean (version 4.12.0, x86_64-w64-windows-gnu, commit dc2533473114, Release)
+Mathlib lake-manifest.json SHA256 8462328cde74030ab31d72230ccef17aefcd8aa51710f5ec46171f24debdc87a
+Compile Reflect.lean
+Compile Geometry.lean
+Compile Grid.lean
+Compile Clauses.lean
+Compile Pack.lean
+Compile Fields.lean
+Compile Padding.lean
+Compile Projection.lean
+Compile Construction.lean
+Compile Rate.lean
+@[reducible] def Andreev.Idx : ℕ → Type :=
+fun n => Fin (n + 1)
+@[reducible] def Andreev.Input : ℕ → Type :=
+fun n => Idx n → Bool
+@[reducible] def Andreev.Table : Type → Type :=
+fun E => E → E → Prop
+@[reducible] def Andreev.Formula : ℕ → ℕ → Type :=
+fun n m => Idx m → Fin 3 → Idx n × Bool
+def Andreev.trueAt : {n m : ℕ} → Formula n m → Input n → Idx m → Fin 3 → Prop :=
+fun {n m} F x j a => x (F j a).1 = (F j a).2
+def Andreev.sat : {n m : ℕ} → Formula n m → Input n → Prop :=
+fun {n m} F x => ∀ (j : Idx m), ∃ a, trueAt F x j a
+@[reducible] def Andreev.Models : {n m : ℕ} → Formula n m → Type :=
+fun {n m} F => { x // sat F x }
+@[reducible] def Andreev.Word : Type → ℕ → Type :=
+fun K p => Fin p → K
+def Andreev.ev : {K : Type} → [inst : Field K] → {p : ℕ} → Word K p → K → K :=
+fun {K} [Field K] {p} c x => ∑ j : Fin p, c j * x ^ ↑j
+def Andreev.fits : {E : Type} → [inst : Field E] → {p : ℕ} → Table E → Word E p → Prop :=
+fun {E} [Field E] {p} T u => ∀ (z : E), T z (ev u z)
+@[reducible] def Andreev.Answers : {E : Type} → [inst : Field E] → ℕ → Table E → Type :=
+fun {E} [Field E] p T => { u // fits T u }
+def Andreev.dropPoint : {E : Type} → [inst : Field E] → Table E → E → Table E :=
+fun {E} [Field E] T x z y => T z y ∧ (z = x → y ≠ 0)
+def Andreev.Isolated : {E : Type} → [inst : Field E] → ℕ → Table E → E → Prop :=
+fun {E} [Field E] p T x => (∀ (z : E), T z 0) ∧ (∀ (u : Word E p), fits T u → ev u x = 0 → u = 0) ∧ ∃ y, T x y ∧ y ≠ 0
+def Andreev.Realizes : {E : Type} → [inst : Field E] → {n m : ℕ} → Formula n m → ℕ → Table E → E → Prop :=
+fun {E} [Field E] {n m} F d T x => Isolated (d + 1) T x ∧ Nonempty (Models F ≃ Answers (d + 1) (dropPoint T x))
+def Andreev.cost : ℕ → ℕ → ℕ :=
+fun n m => 8 * ((n + 1) * (m + 1)) + 8
+Andreev.ev_poly {K : Type} [Field K] {p : ℕ} (c : Word K p) (x : K) : Polynomial.eval x ↑(poly c) = ev c x
+Andreev.Mirror.reflect {K : Type} [Field K] {p : ℕ} {σ : K →+* K} (M : Mirror K p σ) (u : Word K p) (S : Finset K)
+  (hS : S.card = p) (h : ∀ z ∈ S, ev u (M.r z) = σ (ev u z)) (z : K) : ev u (M.r z) = σ (ev u z)
+Andreev.Mirror.Pad.extend {K : Type} [Field K] {p : ℕ} {σ : K →+* K} {M : Mirror K p σ} {s : Finset K} (D : M.Pad s)
+  [Fintype K] (w : K → K) (hw : ∀ (z : K), w (M.r z) = σ (w z)) : ∃ u, D.Legal u ∧ ∀ z ∈ s, ev u z = w z
+Andreev.Mirror.Pad.unique {K : Type} [Field K] {p : ℕ} {σ : K →+* K} {M : Mirror K p σ} {s : Finset K} (D : M.Pad s)
+  {u v : Word K p} (hu : D.Legal u) (hv : D.Legal v) (e : ∀ z ∈ s, ev u z = ev v z) : u = v
+Andreev.gridIso {K E : Type} [Field K] [Field E] {p n m : ℕ} {σ : K →+* K} [Algebra K E] (L : E ≃ₗ[K] Ports K)
+  (B : Board K p n m σ) (C : Relation K n m) [Fintype K] : Answers p (table L B C) ≃ { w // Solution σ C w }
+Andreev.site_size {K E : Type} [Field K] [Field E] [Algebra K E] {n m p : ℕ} {σ : K →+* K} (L : E ≃ₗ[K] Ports K)
+  (B : Board K p n m σ) (F : Formula n m) [Fintype E] (i : Idx n) (j : Idx m) :
+  (Finset.filter (table L B (allowZero (cells F K)) (incident B i j)) Finset.univ).card ≤ 7
+Andreev.at_site_intro {K E : Type} [Field K] [Field E] [Algebra K E] {n m p : ℕ} {σ : K →+* K} (L : E ≃ₗ[K] Ports K)
+  (B : Board K p n m σ) (F : Formula n m) (i : Idx n) (j : Idx m) (b : Bool) (a : Fin 3) (h : localTest F i j b a) :
+  table L B (cells F K) (incident B i j) (L.symm (symbol K (bit K b) (slot K a)))
+Andreev.corner_option {K E : Type} [Field K] [Field E] [Algebra K E] {n m p : ℕ} {σ : K →+* K} (L : E ≃ₗ[K] Ports K)
+  (B : Board K p n m σ) (F : Formula n m) (i : Idx n) (j : Idx m) :
+  ∃ v, table L B (allowZero (cells F K)) (incident B i j) v ∧ v ≠ 0
+Andreev.nonempty_lists {E : Type} [Field E] {p : ℕ} {T : Table E} {x : E} (iso : Isolated p T x) (z : E) :
+  ∃ y, dropPoint T x z y
+Andreev.base {K E : Type} [Field K] [Field E] {n m p : ℕ} {σ : K →+* K} [Algebra K E] (L : E ≃ₗ[K] Ports K)
+  (B : Board K p n m σ) [Fintype K] [CharP K p] (F : Formula n m) (big : 3 < p) :
+  let T := table L B (allowZero (cells F K));
+  let x := (algebraMap K E) (B.atCell 0 0);
+  Isolated p T x ∧ Nonempty (Models F ≃ Answers p (dropPoint T x))
+Andreev.active_bound {K E : Type} [Field K] [Field E] {n m p : ℕ} {σ : K →+* K} [Algebra K E] (B : Board K p n m σ) :
+  (active E B).card ≤ 5 * p
+Andreev.untouched {K E : Type} [Field K] [Field E] {n m p : ℕ} {σ : K →+* K} [Algebra K E] (L : E ≃ₗ[K] Ports K)
+  (B : Board K p n m σ) (C : Relation K n m) {x : E} (hx : x ∉ active E B) (y : E) : table L B C x y
+Andreev.lift_many {E : Type} [Field E] {p : ℕ} (k : ℕ) (T : Table E) (x : E) (s : Finset E) (iso : Isolated p T x)
+  (free : ∀ z ∈ s, ∀ (y : E), T z y) (away : x ∉ s) (hk : k ≤ s.card) :
+  ∃ U, Isolated (p + k) U x ∧ Nonempty (Answers p (dropPoint T x) ≃ Answers (p + k) (dropPoint U x))
+Andreev.prescribed {n m : ℕ} (F : Formula n m) (p : ℕ) [Fact (Nat.Prime p)] (h : cost n m < p) (d : ℕ) (lo : p - 1 ≤ d)
+  (hi : d ≤ p ^ 8 - 5 * p) : ∃ T x, Realizes F d T x
+Andreev.main_reduction {n m : ℕ} (F : Formula n m) :
+  ∃ p,
+    ∃ (hp : Fact (Nat.Prime p)),
+      cost n m < p ∧ p ≤ 2 * cost n m ∧ Fintype.card (GaloisField p 8) = p ^ 8 ∧ ∃ T x, Realizes F (p - 1) T x
+Andreev.fixed_rate {a b n m : ℕ} (F : Formula n m) (ha : 0 < a) (hab : a < b) :
+  ∃ p,
+    ∃ (hp : Fact (Nat.Prime p)),
+      cost n m + b < p ∧
+        p ≤ 2 * (cost n m + b) ∧
+          Fintype.card (GaloisField p 8 × GaloisField p 8) ≤ (2 * (cost n m + b)) ^ 16 ∧
+            ∃ T x, Realizes F (a * p ^ 8 / b) T x
+Andreev.counts {E : Type} [Field E] {n m d : ℕ} [Fintype E] {F : Formula n m} {T : Table E} {x : E}
+  (h : Realizes F d T x) :
+  Fintype.card (Answers (d + 1) (dropPoint T x)) = Fintype.card (Models F) ∧
+    Fintype.card (Answers (d + 1) T) = Fintype.card (Models F) + 1
+Andreev.model_iff {E : Type} [Field E] {n m d : ℕ} {F : Formula n m} {T : Table E} {x : E} (h : Realizes F d T x) :
+  (∃ a, sat F a) ↔ ∃ u, fits (dropPoint T x) u
+def Andreev.masked : {K E : Type} →
+  [inst : Field K] →
+    [inst_1 : Field E] →
+      [inst_2 : Algebra K E] →
+        {n m p : ℕ} → {σ : K →+* K} → (E ≃ₗ[K] Ports K) → Board K p n m σ → Formula n m → Input n → Table E :=
+fun {K E} [Field K] [Field E] [Algebra K E] {n m p} {σ} L B F x z y =>
+  table L B (cells F K) z y ∧ ∀ (i : Idx n), z = incident B i 0 → y = mark L → x i = true
+Andreev.anchor_entry {K E : Type} [Field K] [Field E] [Algebra K E] {n m p : ℕ} {σ : K →+* K} (L : E ≃ₗ[K] Ports K)
+  (B : Board K p n m σ) (F : Formula n m) (i : Idx n) (h : (F 0 0).2 = true) (x : Input n) :
+  masked L B F x (incident B i 0) (mark L) ↔ x i = true
+Andreev.mask_iff {K E : Type} [Field K] [Field E] [Algebra K E] {n m p : ℕ} {σ : K →+* K} (L : E ≃ₗ[K] Ports K)
+  (B : Board K p n m σ) (F : Formula n m) [Fintype K] [CharP K p] (big : 3 < p)
+  (anchor : ∀ (v : Models F), trueAt F (↑v) 0 0) (x : Input n) :
+  (∃ u, fits (masked L B F x) u) ↔ ∃ v, ∀ (i : Idx n), ↑v i = true → x i = true
+'Andreev.prescribed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Andreev.main_reduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Andreev.fixed_rate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Andreev.counts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Andreev.mask_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+Local theorem declarations including compiler-generated lemmas
+Reflect 30
+Geometry 48
+Grid 16
+Clauses 10
+Pack 26
+Fields 13
+Padding 19
+Projection 15
+Construction 16
+Rate 2
+Unsafe compiler placeholders outside the proofs 15
+Replayed 195 theorem declarations from 10 local modules.
+Transitive axioms used by their proofs [propext, Quot.sound, Classical.choice]

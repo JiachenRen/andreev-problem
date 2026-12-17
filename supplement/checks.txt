@@ -1,0 +1,9 @@
+p rows columns | nullity without and with axis zeros | formulas models unsatisfiable masks
+17 1 1 | 62 2 | 8 14 0 2
+29 1 2 | 105 3 | 64 98 2 16
+29 2 1 | 105 3 | 64 224 0 8
+41 2 2 | 144 4 | 4096 12544 4 512
+Total 4232 12880 6 538
+True slots versus first true slots 3 2
+Degree lifts including deletions 512
+All checks passed.
